@@ -1,0 +1,58 @@
+name: Dependencias
+
+on:
+  workflow_dispatch:
+    inputs:
+      simularFallo:
+        description: "Simular fallo en empaquetar"
+        type: boolean
+        default: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calcular.outputs.version }}
+    steps:
+      - name: Calcular versión
+        id: calcular
+        run: |
+          VER="1.0.${{ github.run_number }}"
+          echo "Versión calculada: $VER"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Leer en el mismo job
+        run: echo "Mismo job -> ${{ steps.calcular.outputs.version }}"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lint
+        run: echo "Lint corriendo en paralelo"
+
+  empaquetar:
+    runs-on: ubuntu-latest
+    needs: version
+    steps:
+      - name: Empaquetar
+        run: echo "Otro job -> empaquetando versión ${{ needs.version.outputs.version }}"
+
+      - name: Fallo simulado
+        if: inputs.simularFallo
+        run: exit 1
+
+  desplegar:
+    runs-on: ubuntu-latest
+    needs: [version, lint, empaquetar]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Desplegar
+        run: echo "Desplegando versión ${{ needs.version.outputs.version }}"
+
+  rollback:
+    runs-on: ubuntu-latest
+    needs: [version, lint, empaquetar]
+    if: failure()
+    steps:
+      - name: Rollback
+        run: echo "Build falló -> ejecutando rollback"
