@@ -11,8 +11,8 @@ on:
 jobs:
   version:
     runs-on: ubuntu-latest
-    #outputs:
-      #version: ${{ steps.calcular.outputs.version }}
+    outputs:
+      version: ${{ steps.calcular.outputs.version }}
     steps:
       - name: Calcular versión
         id: calcular
