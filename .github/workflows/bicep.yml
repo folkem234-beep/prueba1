@@ -1,0 +1,73 @@
+name: bicep-infra
+
+on:
+  pull_request:                 # PR → solo what-if (subject: pull_request)
+    branches: [main]
+    paths: ['infra/**']
+  push:                         # merge a main → what-if + deploy (subject: environment:lab-azure)
+    branches: [main]
+    paths: ['infra/**']
+  workflow_dispatch:
+
+permissions:
+  id-token: write               # ← sin esto azure/login no puede pedir el token OIDC
+  contents: read
+
+env:
+  LOCATION: eastus2
+  TEMPLATE: infra/main.bicep
+  PARAMS: infra/dev.bicepparam
+
+jobs:
+  whatif:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: what-if (vista previa, no aplica nada)
+        run: |
+          az deployment sub what-if \
+            --location "$LOCATION" \
+            --template-file "$TEMPLATE" \
+            --parameters "$PARAMS" | tee whatif.txt
+          {
+            echo "## Resultado del what-if"
+            echo '```'
+            cat whatif.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: lab-azure      # ← el subject del token pasa a ser environment:lab-azure
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: what-if antes de desplegar
+        run: |
+          az deployment sub what-if \
+            --location "$LOCATION" \
+            --template-file "$TEMPLATE" \
+            --parameters "$PARAMS"
+      - name: deploy
+        id: deploy
+        run: |
+          az deployment sub create \
+            --name "bicep-${{ github.run_number }}" \
+            --location "$LOCATION" \
+            --template-file "$TEMPLATE" \
+            --parameters "$PARAMS" \
+            --query properties.outputs -o json | tee outputs.json
+          echo "storage=$(jq -r .storageName.value outputs.json)" >> "$GITHUB_OUTPUT"
+      - name: resumen
+        run: echo "### Storage desplegado → \`${{ steps.deploy.outputs.storage }}\`" >> "$GITHUB_STEP_SUMMARY"
