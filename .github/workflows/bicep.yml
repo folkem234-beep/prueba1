@@ -45,7 +45,7 @@ jobs:
   deploy:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    environment: lab-azure      # ← el subject del token pasa a ser environment:lab-azure
+    #environment: lab-azure      # ← el subject del token pasa a ser environment:lab-azure
     steps:
       - uses: actions/checkout@v5
       - uses: azure/login@v2
