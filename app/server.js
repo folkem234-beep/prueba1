@@ -1,4 +1,4 @@
-// ‚ö†ˆ∏è C√≥digo vulnerable A PROP√ìSITO para el lab de CodeQL. No desplegar.
+// Codigo vulnerable A PROPOSITO para el lab de CodeQL. No desplegar.
 const express = require('express');
 const app = express();
 
@@ -7,7 +7,7 @@ app.get('/saludo', (req, res) => {
 });
 
 app.get('/calc', (req, res) => {
-  res.send(String(eval(req.query.expr)));        // inyecci√≥n de c√≥digo
+  res.send(String(eval(req.query.expr)));        // inyeccion de codigo
 });
 
 app.listen(3000);
